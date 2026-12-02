@@ -76,7 +76,6 @@ _To be filled in after the 03.12 meeting._
 **Environment**
 - Add packages with `uv add <package>` (never `pip install`), then commit `pyproject.toml` and `uv.lock`.
 **Notebooks**
-- Each notebook has one owner: name them `NN_topic_INITIALS.ipynb` (e.g. `01_explore_camels_es_XY.ipynb`).
 - Before committing: _Kernel → Restart & Run All_, so outputs match the code.
 - Reusable code goes in `src/`, not copy-pasted between notebooks.
 - Save final figures to `results/` as PNG; avoid committing huge interactive maps.
