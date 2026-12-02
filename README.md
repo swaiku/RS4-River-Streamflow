@@ -5,6 +5,8 @@ AML 2026–2027 · Remote Sensing Project
 
 **Research question:** Does catchment vegetation activity (NDVI) improve streamflow prediction in Spain (CAMELS-ES), and does the gain hold for Swiss catchments (CAMELS-CH)?
 
+**Project plan:** see [docs/plan.md](docs/plan.md) for roles, weekly tasks per person and safety rules.
+
 ## Team
 
 | Role | Person | Focus |
@@ -89,3 +91,5 @@ _To be filled in after the 03.12 meeting._
 | 1 | 03.12 – 09.12 | Merged dataset + baseline score |
 | 2 | 10.12 – 16.12 | NDVI vs baseline comparison for Spain, go/no-go for Switzerland |
 | 3 | 17.12 – 23.12 | Transfer to Switzerland, report and presentation |
+
+Detailed tasks per person: [docs/plan.md](docs/plan.md).
