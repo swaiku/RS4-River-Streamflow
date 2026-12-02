@@ -1,0 +1,53 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+ 
+# --- uv / virtual env (commit pyproject.toml, uv.lock, .python-version) ---
+.venv/
+ 
+# --- Jupyter ---
+.ipynb_checkpoints/
+ 
+# --- Data: never commit, share via drive ---
+data/*
+!data/README.md
+ 
+# Large geodata / model files anywhere in the repo
+*.zip
+*.tif
+*.tiff
+*.nc
+*.h5
+*.parquet
+*.pkl
+*.joblib
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.gpkg
+ 
+# Small result figures/tables in results/ ARE committed;
+# heavy outputs go here instead
+results/large/
+ 
+# --- Secrets / credentials (Earth Engine, API keys) ---
+.env
+*.env
+credentials*
+*service-account*.json
+.config/
+ 
+# --- Editors / OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+ 

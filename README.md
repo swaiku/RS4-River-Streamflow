@@ -1,0 +1,92 @@
+
+# Vegetation Dynamics as a Predictor of Streamflow
+
+AML 2026–2027 · Remote Sensing Project
+
+**Research question:** Does catchment vegetation activity (NDVI) improve streamflow prediction in Spain (CAMELS-ES), and does the gain hold for Swiss catchments (CAMELS-CH)?
+
+## Team
+
+| Role | Person | Focus |
+|---|---|---|
+| A | Léon | Satellite data: MODIS NDVI, Google Earth Engine, quality control |
+| B | Jérémy | Modelling: pipeline, baseline, NDVI model, transfer to Switzerland |
+| C | Michael | Hydrology & analysis: exploration, lags, snow, Swiss data, interpretation, maps |
+
+## Setup
+
+Requirements: [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+```bash
+git clone <repo-url>
+cd <repo-name>
+uv sync                          # creates .venv with the exact locked versions
+uv run earthengine authenticate  # one-time Google Earth Engine login
+uv run jupyter notebook          # start Jupyter
+```
+
+In VS Code, select `.venv` as the Python interpreter / notebook kernel.
+
+You need a Google Earth Engine account registered for non-commercial use, linked to a Google Cloud project.
+
+## Data
+
+Data is **not** stored in git.
+
+| Dataset | Use | Source |
+|---|---|---|
+| CAMELS-ES | Discharge, ERA5-Land meteorology, catchment attributes (Spain) | [Zenodo](https://zenodo.org/records/8428374) (use latest version) |
+| CAMELS-CH (+ Caravan extension CH) | Same for Switzerland, snow, glaciers | [Zenodo](https://zenodo.org/records/15025258) |
+| MODIS MOD13Q1 | 16-day NDVI, 250 m | Google Earth Engine |
+
+Extensions if time allows: Sentinel-2, Landsat, CHIRPS, MODIS ET (MOD16A2GF).
+
+## Repository structure
+
+```
+├── data/            # local only (gitignored)
+│   ├── raw/         # downloaded datasets, GEE exports
+│   └── processed/   # cleaned / merged datasets
+├── gee/             # Earth Engine extraction scripts
+├── src/             # reusable Python code (loading, features, models, metrics)
+├── notebooks/       # exploration and analysis
+├── results/         # figures and tables (small files, committed)
+└── docs/            # data sheets, notes, report material
+```
+
+## Key decisions
+
+_To be filled in after the 03.12 meeting._
+
+- **Target:** specific discharge (mm/day)
+- **Time step:** _daily / monthly_
+- **Catchments kept:** _criteria, e.g. < 20 % missing discharge 2000–2020_
+- **Splits (by year, never random):** train 2000–2013 · val 2014–2016 · test 2017–2020
+- **Metrics:** NSE, KGE
+- **NDVI file format:** `gauge_id, date, ndvi, valid_pixel_fraction`
+- EFAS simulated discharge is a **benchmark only**, never a model input.
+
+## Working rules
+
+**Git**
+
+- Don't push directly to `main`: work on a branch and open a pull request.
+- Keep pull requests small; someone else reviews before merging.
+- Pull often (`git pull`) and run `uv sync` afterwards.
+**Environment**
+- Add packages with `uv add <package>` (never `pip install`), then commit `pyproject.toml` and `uv.lock`.
+**Notebooks**
+- Each notebook has one owner: name them `NN_topic_INITIALS.ipynb` (e.g. `01_explore_camels_es_XY.ipynb`).
+- Before committing: _Kernel → Restart & Run All_, so outputs match the code.
+- Reusable code goes in `src/`, not copy-pasted between notebooks.
+- Save final figures to `results/` as PNG; avoid committing huge interactive maps.
+**Data paths**
+- Always use relative paths from the repo root (e.g. `data/raw/...`), never personal absolute paths.
+
+## Timeline
+
+| Week | Dates | Milestone |
+|---|---|---|
+| 1 | 03.12 – 09.12 | Merged dataset + baseline score |
+| 2 | 10.12 – 16.12 | NDVI vs baseline comparison for Spain, go/no-go for Switzerland |
+| 3 | 17.12 – 23.12 | Transfer to Switzerland, report and presentation |
