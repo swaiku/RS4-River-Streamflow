@@ -30,6 +30,7 @@ uv run jupyter notebook          # start Jupyter
 In VS Code, select `.venv` as the Python interpreter / notebook kernel.
 
 You need a Google Earth Engine account registered for non-commercial use, linked to a Google Cloud project.
+In notebooks that use Earth Engine, set `EE_PROJECT` (in the setup cell) to **your own** project ID. If `earthengine authenticate` is blocked by Google ("This app is blocked"), run `ee.Authenticate()` inside the notebook instead and paste the code it gives you.
 
 ## Data
 
