@@ -73,16 +73,23 @@ _To be filled in after the 03.12 meeting._
 
 **Git**
 
-- Don't push directly to `main`: work on a branch and open a pull request.
-- Keep pull requests small; someone else reviews before merging.
-- Pull often (`git pull`) and run `uv sync` afterwards.
+- Your own notebooks and their figures in `results/` can go straight to `main`. Run `git pull --rebase` before you push.
+- Changes others depend on (`src/`, `pyproject.toml` / `uv.lock`, data formats) go on a branch with a pull request, so someone else reviews them.
+- Don't edit someone else's notebook: ask them, or copy it into your own.
+- Pull often and run `uv sync` afterwards.
+
 **Environment**
+
 - Add packages with `uv add <package>` (never `pip install`), then commit `pyproject.toml` and `uv.lock`.
+
 **Notebooks**
+
 - Before committing: _Kernel → Restart & Run All_, so outputs match the code.
 - Reusable code goes in `src/`, not copy-pasted between notebooks.
 - Save final figures to `results/` as PNG; avoid committing huge interactive maps.
+
 **Data paths**
+
 - Always use relative paths from the repo root (e.g. `data/raw/...`), never personal absolute paths.
 
 ## Timeline
