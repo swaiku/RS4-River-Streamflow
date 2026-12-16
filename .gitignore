@@ -11,6 +11,7 @@ __pycache__/
  
 # --- Jupyter ---
 .ipynb_checkpoints/
+__marimo__/
  
 # --- Data: never commit (too big), except the final NDVI file below ---
 data/*

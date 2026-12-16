@@ -12,12 +12,26 @@ dependencies = [
     "pandas>=3.1.2",
     "scikit-learn>=1.9.1",
     "shap>=0.54.1",
+    "torch>=2.14.1",
+    "triton-rocm>=3.8.0 ; sys_platform == 'linux'",
     "xarray>=2026.9.0",
 ]
 
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
+    "marimo>=0.26.1",
     "notebook>=7.6.5",
     "ruff>=0.17.6",
 ]
+
+# PyTorch for the LSTM: ROCm build (AMD GPU) on Linux, standard PyPI build elsewhere (macOS/Windows).
+# On a Linux machine without an AMD GPU the ROCm build still runs, on CPU.
+[tool.uv.sources]
+torch = [{ index = "pytorch-rocm", marker = "sys_platform == 'linux'" }]
+triton-rocm = [{ index = "pytorch-rocm", marker = "sys_platform == 'linux'" }]  # also a direct dependency: uv only takes it from this index if it is listed there
+
+[[tool.uv.index]]
+name = "pytorch-rocm"
+url = "https://download.pytorch.org/whl/rocm7.2"
+explicit = true
