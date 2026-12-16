@@ -46,14 +46,12 @@ Extensions if time allows: Sentinel-2, Landsat, CHIRPS, MODIS ET (MOD16A2GF).
 
 ## NDVI data (role A, notebook 04)
 
-Data files are not in Git. Put them at these paths (relative to the repo root):
-
 | File | Content |
 |---|---|
-| `data/processed/ndvi_camels_es_modis.csv` | NDVI for the 269 CAMELS-ES basins: 269 × 480 dates = 129 120 rows |
-| `data/processed/ndvi_fragile_basins.csv` | the 9 basins the satellite often can't see (snow) |
+| `data/processed/ndvi_camels_es_modis.csv` | NDVI for the 269 CAMELS-ES basins: 269 × 480 dates = 129 120 rows (in Git) |
+| `results/04_ndvi_fragile_basins_EL.csv` | the 9 basins the satellite often can't see (snow) |
 
-If the NDVI file is missing, `notebooks/04_ndvi_all_basins_EL.ipynb` computes it again from Google Earth Engine (about 1 hour, needs an Earth Engine account). Method and checks: notebooks 03 (6 test basins) and 04 (all basins).
+The NDVI file is already computed: no need to run Earth Engine to use it. To compute it again, delete it and run the « NDVI for the 269 basins » cell of `notebooks/04_ndvi_all_basins_EL.ipynb` (about 1 hour, needs an Earth Engine account). Method and checks: notebooks 03 (6 test basins) and 04 (all basins).
 
 **How to read it**
 
