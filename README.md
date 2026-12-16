@@ -44,6 +44,26 @@ Data is **not** stored in git.
 
 Extensions if time allows: Sentinel-2, Landsat, CHIRPS, MODIS ET (MOD16A2GF).
 
+## NDVI data (role A, notebook 04)
+
+Data files are not in Git. Put them at these paths (relative to the repo root):
+
+| File | Content |
+|---|---|
+| `data/processed/ndvi_camels_es_modis.csv` | NDVI for the 269 CAMELS-ES basins: 269 × 480 dates = 129 120 rows |
+| `data/processed/ndvi_fragile_basins.csv` | the 9 basins the satellite often can't see (snow) |
+
+If the NDVI file is missing, `notebooks/04_ndvi_all_basins_EL.ipynb` computes it again from Google Earth Engine (about 1 hour, needs an Earth Engine account). Method and checks: notebooks 03 (6 test basins) and 04 (all basins).
+
+**How to read it**
+
+- **Source:** MODIS MOD13Q1 v6.1, 250 m, one value every 16 days; pixels flagged as snow or cloud are removed.
+- **`date`:** last day of the 16-day period. A value is only known from this date on: never use it before (no temporal leakage).
+- **Period:** 2000-03-04 → 2020-12-31.
+- **`ndvi`:** mean NDVI of the visible pixels of the basin; empty when no pixel is visible (157 rows, 0.12 %).
+- **`valid_pixel_fraction`:** part of the basin the satellite really saw (0 to 1). Low in winter in snowy basins, where the NDVI then describes only the snow-free valleys. No threshold applied: how to handle this (threshold, summer only, removing snowy basins) is to be decided in the next steps.
+- **Nested basins:** many basins lie inside bigger ones (only 90 of the 269 are independent). To keep in mind for the train / test split.
+
 ## Repository structure
 
 ```
