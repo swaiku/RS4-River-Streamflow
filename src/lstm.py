@@ -18,17 +18,21 @@ from src.model import METEO, SPLITS, STATIC, TARGET, add_ndvi, keep_basins
 SEQ_LEN = 365
 WARMUP_START = "1999-01-01"  # one year of meteo before 2000, so the first training day has a full input window
 NDVI_COLS = ["ndvi", "valid_pixel_fraction"]
+ANOM_COLS = ["ndvi_anom", "valid_pixel_fraction"]  # NDVI seasonal anomaly instead of raw NDVI
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"  # ROCm builds also expose AMD GPUs as "cuda"
 
 
-def load_arrays(ndvi=False, ds="camelses"):
-    """Dense arrays for the LSTM: x (basins, days, features) standardised, y (basins, days) standardised, + metadata."""
+def load_arrays(ndvi_cols=(), ds="camelses"):
+    """Dense arrays for the LSTM: x (basins, days, features) standardised, y (basins, days) standardised, + metadata.
+
+    ndvi_cols: NDVI columns from src.model.add_ndvi to add as inputs, e.g. NDVI_COLS or ANOM_COLS; empty = meteo only.
+    """
     ts = load_timeseries([TARGET, *METEO], ds).loc[(slice(None), slice(WARMUP_START, SPLITS["test"][1])), :]
     basins = keep_basins(ts.loc[(slice(None), slice(SPLITS["train"][0], None)), :]).index.unique("gauge_id")  # same 174 as LightGBM
     ts = ts[ts.index.get_level_values("gauge_id").isin(basins)]
-    if ndvi:
+    if ndvi_cols:
         ts = add_ndvi(ts)
-    dyn = [*METEO, *(NDVI_COLS if ndvi else [])]
+    dyn = [*METEO, *ndvi_cols]
     dates = pd.date_range(WARMUP_START, f"{SPLITS['test'][1]}-12-31")
     cube = np.stack([ts.xs(b)[[*dyn, TARGET]].reindex(dates).to_numpy(np.float32) for b in basins])  # (B, T, F+1)
     x_dyn, y = cube[..., :-1], cube[..., -1]

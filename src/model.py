@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from src.camels import RAW, load_attributes, load_timeseries
+from src.features import seasonal_anomaly
 
 NDVI_FILE = RAW.parent / "processed/ndvi_camels_es_modis.csv"  # A's MODIS NDVI: gauge_id, date, ndvi, valid_pixel_fraction
 SPLITS = {"train": ("2000", "2013"), "val": ("2014", "2016"), "test": ("2017", "2020")}
@@ -66,12 +67,18 @@ def split(df):
     return {k: df[(dates >= a) & (dates <= f"{b}-12-31")] for k, (a, b) in SPLITS.items()}  # by year, never random
 
 
-def add_ndvi(df, path=NDVI_FILE):
+def add_ndvi(df, path=NDVI_FILE, min_valid=0.5):
     """Join A's NDVI to the daily table: each value is used from its `date` (end of its 16-day period) until the next one.
 
     Backward as-of join only, so a day never sees an NDVI value from its future. Before the first MODIS date: NaN.
+    Adds `ndvi_anom`: C's seasonal anomaly (src/features.py, train-years climatology per 16-day slot),
+    computed on dates where the satellite saw at least `min_valid` of the basin, as in C's notebook 05.
     """
-    ndvi = pd.read_csv(path, parse_dates=["date"]).sort_values("date")
+    ndvi = pd.read_csv(path, parse_dates=["date"])
+    wide = ndvi.pivot(index="date", columns="gauge_id", values="ndvi")
+    seen = ndvi.pivot(index="date", columns="gauge_id", values="valid_pixel_fraction") >= min_valid
+    anom = seasonal_anomaly(wide.where(seen), train_end=f"{SPLITS['train'][1]}-12-31").stack().rename("ndvi_anom")
+    ndvi = ndvi.join(anom, on=["date", "gauge_id"]).sort_values("date")
     out = pd.merge_asof(df.reset_index().sort_values("date"), ndvi, on="date", by="gauge_id", direction="backward")
     return out.set_index(["gauge_id", "date"]).sort_index()
 
