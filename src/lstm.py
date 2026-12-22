@@ -21,14 +21,19 @@ NDVI_COLS = ["ndvi", "valid_pixel_fraction"]
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"  # ROCm builds also expose AMD GPUs as "cuda"
 
 
-def load_arrays(ndvi=False, ds="camelses"):
-    """Dense arrays for the LSTM: x (basins, days, features) standardised, y (basins, days) standardised, + metadata."""
+def load_arrays(ndvi=False, ds="camelses", extra=None):
+    """Dense arrays for the LSTM: x (basins, days, features) standardised, y (basins, days) standardised, + metadata.
+
+    extra: optional (gauge_id, date) table of more daily inputs (e.g. snow, see src.features); a missing value becomes the training mean.
+    """
     ts = load_timeseries([TARGET, *METEO], ds).loc[(slice(None), slice(WARMUP_START, SPLITS["test"][1])), :]
     basins = keep_basins(ts.loc[(slice(None), slice(SPLITS["train"][0], None)), :]).index.unique("gauge_id")  # same 174 as LightGBM
     ts = ts[ts.index.get_level_values("gauge_id").isin(basins)]
     if ndvi:
         ts = add_ndvi(ts)
-    dyn = [*METEO, *(NDVI_COLS if ndvi else [])]
+    if extra is not None:
+        ts = ts.join(extra)
+    dyn = [*METEO, *(NDVI_COLS if ndvi else []), *(extra.columns if extra is not None else [])]
     dates = pd.date_range(WARMUP_START, f"{SPLITS['test'][1]}-12-31")
     cube = np.stack([ts.xs(b)[[*dyn, TARGET]].reindex(dates).to_numpy(np.float32) for b in basins])  # (B, T, F+1)
     x_dyn, y = cube[..., :-1], cube[..., -1]
@@ -121,15 +126,15 @@ def train(data, seed=0, epochs=80, iters=400, batch=256, lr=1e-3, patience=10, l
 
 
 @torch.no_grad()
-def _predict(net, win, idx, chunk=2048):
+def _predict(net, win, idx, chunk=512):  # small chunks: 2048 needs almost 10 GB of GPU memory
     net.eval()
     return torch.cat([net(win.batch(idx[0][i : i + chunk], idx[1][i : i + chunk])[0]) for i in range(0, len(idx[0]), chunk)])
 
 
 @torch.no_grad()
 def _loss(net, win, idx):
-    _, y, w = win.batch(*idx)
-    return nse_loss(_predict(net, win, idx), y, w).item()
+    bi, ti = (torch.as_tensor(i, device=DEVICE) for i in idx)
+    return nse_loss(_predict(net, win, idx), win.y[bi, ti], win.w[bi]).item()
 
 
 def predict(net, data, split):

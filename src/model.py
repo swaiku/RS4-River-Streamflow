@@ -93,6 +93,13 @@ def score_sim(df):
     return df.groupby(level="gauge_id").apply(lambda d: pd.Series({"nse": nse(d[TARGET], d["sim"]), "kge": kge(d[TARGET], d["sim"]), "n_days": len(d)}))
 
 
+def score_seasons(df):
+    """score_sim for all days ("all") and per season (DJF, MAM, JJA, SON). NSE is empty where the observed flow never changes (dry river)."""
+    season = df.index.get_level_values("date").month.map(lambda m: ["DJF", "MAM", "JJA", "SON"][m % 12 // 3])
+    parts = {"all": score_sim(df), **{s: score_sim(d) for s, d in df.groupby(season)}}
+    return pd.concat(parts, names=["season"]).replace([np.inf, -np.inf], np.nan)
+
+
 def basin_groups(gauge_ids, ds="camelses"):
     """regulated (dams upstream, HydroATLAS dor > 0), else arid (aridity > 1.3), else humid. See notebook 04."""
     a = load_attributes(ds).reindex(gauge_ids)
