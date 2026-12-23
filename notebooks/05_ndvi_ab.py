@@ -18,10 +18,11 @@ def _():
     ROOT = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(ROOT))  # so that `src` is importable from notebooks/
     from src.camels import load_attributes, load_shapes, plot_basins
-    from src.model import TARGET, add_ndvi, basin_groups, build_dataset, fit, keep_basins, score, split
+    from src.model import SPLITS, TARGET, add_ndvi, basin_groups, build_dataset, fit, keep_basins, score, split
 
     return (
         ROOT,
+        SPLITS,
         TARGET,
         add_ndvi,
         basin_groups,
@@ -48,7 +49,7 @@ def _(mo):
     Everything else is identical: same 174 basins, same splits (train 2000–2013, val 2014–2016, test 2017–2020), same hyperparameters.
 
     NDVI comes from A's file `data/processed/ndvi_camels_es_modis.csv` (MODIS MOD13Q1, one value every 16 days).
-    For now only the raw `ndvi` and `valid_pixel_fraction` are added; A's NDVI features (lags, anomalies) will be plugged in later.
+    B adds the raw `ndvi` and `valid_pixel_fraction`. A third model (**C**, at the end) uses C's seasonal NDVI anomaly instead of raw NDVI.
     """)
 
 
@@ -83,18 +84,19 @@ def _(mo):
 @app.cell
 def _(TARGET, add_ndvi, build_dataset, keep_basins, split):
     df = add_ndvi(keep_basins(build_dataset()))
-    feats_a = [c for c in df.columns if c not in (TARGET, "ndvi", "valid_pixel_fraction")]
+    feats_a = [c for c in df.columns if c not in (TARGET, "ndvi", "valid_pixel_fraction", "ndvi_anom")]
     feats_b = [*feats_a, "ndvi", "valid_pixel_fraction"]
+    feats_c = [*feats_a, "ndvi_anom", "valid_pixel_fraction"]
     parts = split(df)
     print(f"{df.index.get_level_values('gauge_id').nunique()} basins | A: {len(feats_a)} features | B: {len(feats_b)} features")
     print(f"days without NDVI: {df['ndvi'].isna().mean():.2%} (mostly Jan–Feb 2000, before MODIS)")
-    return feats_a, feats_b, parts
+    return df, feats_a, feats_b, feats_c, parts
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## Training A and B with several seeds
+    ## Training A, B and C with several seeds
 
     Scores move by about 0.01 from one run to the next (random subsampling of rows and features).
     So each model is trained with 3 seeds: a gain from NDVI only counts if it is larger than that noise.
@@ -103,11 +105,11 @@ def _(mo):
 
 
 @app.cell
-def _(ROOT, feats_a, feats_b, fit, parts, pd, score):
+def _(ROOT, feats_a, feats_b, feats_c, fit, parts, pd, score):
     SEEDS = [0, 1, 2]
     _res = {}
     for _seed in SEEDS:
-        for _name, _feats in (("A baseline", feats_a), ("B + NDVI", feats_b)):
+        for _name, _feats in (("A baseline", feats_a), ("B + NDVI", feats_b), ("C + NDVI anomaly", feats_c)):
             _res[(_name, _seed)] = score(fit(parts, _feats, seed=_seed), parts["test"], _feats)
     scores = pd.concat(_res, names=["model", "seed"])
     scores.round(4).to_csv(ROOT / "results/05_ndvi_ab_scores.csv")
@@ -215,6 +217,57 @@ def _(delta, plt):
     _ax.set(xlabel="baseline test NSE (clipped at -1)", ylabel="ΔNSE (clipped at ±0.5)")
     _ax.legend()
     _fig
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## C: NDVI seasonal anomaly instead of raw NDVI
+
+    Raw NDVI mostly repeats the season, which the model already knows from the date and the meteo.
+    The **seasonal anomaly** (C's `seasonal_anomaly` in `src/features.py`) keeps only what is unusual:
+    (NDVI − normal NDVI of that 16-day slot) / usual spread, with the normal computed on the train years 2000–2013.
+    Dates where the satellite saw less than half the basin are left out, as in C's notebook 05.
+
+    Same tests as for B: gain against A, basins improved, Wilcoxon, by group.
+    """)
+
+
+@app.cell
+def _(basin_groups, pd, scores, wilcoxon):
+    _mean = scores.groupby(level=["model", "gauge_id"])[["nse", "kge"]].mean()
+    _groups = basin_groups(_mean.index.unique("gauge_id"))
+    _rows = {}
+    for _m in ("B + NDVI", "C + NDVI anomaly"):
+        _d = _mean.loc[_m] - _mean.loc["A baseline"]
+        _rows[_m] = pd.Series({
+            "median ΔNSE": _d["nse"].median(),
+            "median ΔKGE": _d["kge"].median(),
+            "basins improved": (_d["nse"] > 0).sum(),
+            "Wilcoxon p": wilcoxon(_d["nse"]).pvalue,
+            **_d["nse"].groupby(_groups).median().add_prefix("ΔNSE ").to_dict(),
+        })
+    pd.DataFrame(_rows).T.round(4)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## Why can the anomaly hurt? The test years are greener than the train years
+
+    By construction the anomaly averages 0 on the train years. If it is far from 0 on later years,
+    vegetation has changed (greening trend, or a change in the satellite data), and the model sees in 2017–2020
+    values it rarely met in training.
+    """)
+
+
+@app.cell
+def _(SPLITS, df, pd):
+    _years = df.index.get_level_values("date").year
+    pd.Series(
+        {k: df["ndvi_anom"][(_years >= int(a)) & (_years <= int(b))].mean() for k, (a, b) in SPLITS.items()},
+        name="mean NDVI anomaly (std units)",
+    ).round(2)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,6 @@ import numpy as np
 import pandas as pd
 
 from src.camels import load_timeseries
-from src.model import NDVI_FILE, SPLITS
 
 SWE = "snow_depth_water_equivalent_mean"
 
@@ -28,15 +27,3 @@ def snow_features(ds="camelses"):
     swe = load_timeseries([SWE], ds)[SWE]
     past = swe.groupby(level="gauge_id")
     return pd.DataFrame({"swe": swe, "melt7": past.shift(7) - swe, "melt30": past.shift(30) - swe})
-
-
-def ndvi_anomaly(min_valid=0.5):
-    """Daily `ndvi_anom` per (gauge_id, date): seasonal anomaly of the last known NDVI, up to the end of the test years.
-
-    Each value is used from its `date` on, as in src.model.add_ndvi. Empty while the last image saw less than `min_valid` of the basin.
-    """
-    ndvi = pd.read_csv(NDVI_FILE, parse_dates=["date"])
-    ndvi["ndvi"] = ndvi["ndvi"].where(ndvi["valid_pixel_fraction"] >= min_valid)
-    anom = seasonal_anomaly(ndvi.pivot(index="date", columns="gauge_id", values="ndvi"))
-    days = pd.date_range(anom.index[0], f"{SPLITS['test'][1]}-12-31", name="date")
-    return anom.reindex(days, method="ffill").unstack().rename("ndvi_anom").to_frame()  # ffill over dates only: an empty value stays empty

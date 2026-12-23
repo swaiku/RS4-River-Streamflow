@@ -46,6 +46,7 @@ def _(mo):
 
     - **A:** daily ERA5-Land meteo + static attributes.
     - **B:** the same + `ndvi` and `valid_pixel_fraction` from A's MODIS file.
+    - **C:** the same as B but with C's seasonal NDVI anomaly (`ndvi_anom`, see notebook 05) instead of raw NDVI.
 
     Same 174 basins, same splits (train 2000–2013, val 2014–2016, test 2017–2020), same target (streamflow on day *t*, mm/day).
     Choices still open in the team (time step, snowy basins) are kept as in notebook 05:
@@ -82,13 +83,13 @@ def _(mo):
 
 @app.cell
 def _(lstm, np):
-    data_a, data_b = lstm.load_arrays(ndvi=False), lstm.load_arrays(ndvi=True)
+    data_a, data_b, data_c = lstm.load_arrays(), lstm.load_arrays(lstm.NDVI_COLS), lstm.load_arrays(lstm.ANOM_COLS)
     _train = (data_b["dates"] >= "2000") & (data_b["dates"] <= "2013-12-31")
     _n_dyn = len(data_b["features"]) - len(lstm.STATIC)
     assert np.allclose(data_b["x"][:, _train, :_n_dyn].mean(axis=(0, 1)), 0, atol=0.02)  # train mean ~0 (NaN filled with 0)
     print(f"{len(data_b['basins'])} basins, {len(data_b['dates'])} days, A: {data_a['x'].shape[2]} inputs, B: {data_b['x'].shape[2]} inputs")
     print({s: len(lstm.samples(data_b, s)[0]) for s in ("train", "val", "test")}, "(basin, day) samples")
-    return data_a, data_b
+    return data_a, data_b, data_c
 
 
 @app.cell(hide_code=True)
@@ -127,24 +128,24 @@ def _(mo):
 
 
 @app.cell
-def _(ROOT, data_a, data_b, lstm, pd, score_sim):
+def _(ROOT, data_a, data_b, data_c, lstm, pd, score_sim):
     SEEDS = [0, 1, 2]
+    _models = {"A baseline": data_a, "B + NDVI": data_b, "C + NDVI anomaly": data_c}
     _path, _pred_path = ROOT / "results/06_lstm_scores.csv", ROOT / "results/large/06_lstm_test_predictions.csv"
-    if _path.exists() and _pred_path.exists():
-        scores = pd.read_csv(_path, index_col=["model", "seed", "gauge_id"])
-        preds = pd.read_csv(_pred_path, index_col=["model", "seed", "gauge_id", "date"], parse_dates=["date"])
-        print(f"read from {_path.name} and {_pred_path.name}")
-    else:
-        _preds = {}
-        for _seed in SEEDS:
-            for _name, _data in (("A baseline", data_a), ("B + NDVI", data_b)):
-                print(f"--- {_name}, seed {_seed}", flush=True)
-                _preds[(_name, _seed)] = lstm.predict(lstm.train(_data, seed=_seed), _data, "test")
-        preds = pd.concat(_preds, names=["model", "seed"])
-        scores = preds.groupby(level=["model", "seed"]).apply(lambda d: score_sim(d.droplevel(["model", "seed"])))
+    _parts = [pd.read_csv(_pred_path, index_col=["model", "seed", "gauge_id", "date"], parse_dates=["date"])] if _pred_path.exists() else []
+    _done = set(_parts[0].index.droplevel(["gauge_id", "date"]).unique()) if _parts else set()
+    _todo = [(_name, _seed) for _seed in SEEDS for _name in _models if (_name, _seed) not in _done]
+    print(f"{len(_done)} (model, seed) read from {_pred_path.name}, {len(_todo)} to train")
+    for _name, _seed in _todo:  # only the missing ones: adding a model doesn't retrain the others
+        print(f"--- {_name}, seed {_seed}", flush=True)
+        _p = lstm.predict(lstm.train(_models[_name], seed=_seed), _models[_name], "test")
+        _parts.append(pd.concat({(_name, _seed): _p}, names=["model", "seed"]))
+    preds = pd.concat(_parts).sort_index()
+    if _todo or not _path.exists():
         _pred_path.parent.mkdir(exist_ok=True)
         preds.round(4).to_csv(_pred_path)
-        scores.round(4).to_csv(_path)
+        preds.groupby(level=["model", "seed"]).apply(lambda d: score_sim(d.droplevel(["model", "seed"]))).round(4).to_csv(_path)
+    scores = pd.read_csv(_path, index_col=["model", "seed", "gauge_id"])
     scores.groupby(level=["model", "seed"])[["nse", "kge"]].median().round(3).unstack("model")
     return SEEDS, preds, scores
 
@@ -168,13 +169,20 @@ def _(SEEDS, pd, scores):
 
 
 @app.cell
-def _(scores, wilcoxon):
+def _(basin_groups, pd, scores, wilcoxon):
     _mean = scores.groupby(level=["model", "gauge_id"])[["nse", "kge"]].mean()
-    _d = _mean.loc["B + NDVI"] - _mean.loc["A baseline"]
-    print(
-        f"averaged over seeds: median ΔNSE {_d['nse'].median():+.4f}, ΔKGE {_d['kge'].median():+.4f} | "
-        f"basins improved: {(_d['nse'] > 0).sum()} / {len(_d)} | Wilcoxon p (NSE) = {wilcoxon(_d['nse']).pvalue:.3g}"
-    )
+    _groups = basin_groups(_mean.index.unique("gauge_id"))
+    _rows = {}
+    for _m in ("B + NDVI", "C + NDVI anomaly"):
+        _d = _mean.loc[_m] - _mean.loc["A baseline"]
+        _rows[_m] = pd.Series({
+            "median ΔNSE": _d["nse"].median(),
+            "median ΔKGE": _d["kge"].median(),
+            "basins improved": (_d["nse"] > 0).sum(),
+            "Wilcoxon p": wilcoxon(_d["nse"]).pvalue,
+            **_d["nse"].groupby(_groups).median().add_prefix("ΔNSE ").to_dict(),
+        })
+    pd.DataFrame(_rows).T.round(4)
 
 
 @app.cell(hide_code=True)

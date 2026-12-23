@@ -18,7 +18,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src import lstm
-from src.features import ndvi_anomaly, snow_features
+from src.features import snow_features
 from src.model import add_ndvi, score_seasons
 
 OUT = ROOT / "results/large/07_lstm"
@@ -31,11 +31,11 @@ def load_variants():
     seen = swe.assign(ndvi_seen=ndvi["ndvi"].where(ndvi["valid_pixel_fraction"] >= 0.5))
     return {
         "A": lstm.load_arrays(),
-        "A + NDVI": lstm.load_arrays(ndvi=True),
+        "A + NDVI": lstm.load_arrays(lstm.NDVI_COLS),
         "S": lstm.load_arrays(extra=swe),
-        "S + NDVI": lstm.load_arrays(ndvi=True, extra=swe),
+        "S + NDVI": lstm.load_arrays(lstm.NDVI_COLS, extra=swe),
         "S + NDVI seen": lstm.load_arrays(extra=seen),
-        "S + NDVI anomaly": lstm.load_arrays(extra=swe.join(ndvi_anomaly())),
+        "S + NDVI anomaly": lstm.load_arrays(extra=swe.join(ndvi["ndvi_anom"])),
     }
 
 
