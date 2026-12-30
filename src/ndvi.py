@@ -27,7 +27,8 @@ def basin_stats(image, features, tile_scale=4):
     ndvi = mask_ndvi(image)  # first band -> its MODIS grid is used for the computation
     all_pixels = ee.Image.constant(1).rename("all")  # 1 everywhere, to count every pixel of the basin
     stats = ndvi.addBands(all_pixels).reduceRegions(features, reducer, tileScale=tile_scale)
-    return stats.map(lambda f: f.set("date", image.date().format("YYYY-MM-dd")))
+    # setGeometry(None): don't send the outline back for every date (too heavy for detailed outlines)
+    return stats.map(lambda f: f.setGeometry(None).set("date", image.date().format("YYYY-MM-dd")))
 
 
 def to_table(stats):
